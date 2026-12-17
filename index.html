@@ -39,6 +39,9 @@
   .m{align-self:flex-start;max-width:82%;padding:7px 10px;border-radius:10px;background:#202c33;white-space:pre-wrap;overflow-wrap:anywhere}
   .m.me{align-self:flex-end;background:#005c4b}
   .m small{float:right;margin:6px 0 0 10px;font-size:11px;color:#ffffff80}
+  .tick{margin-left:4px;font-style:normal;letter-spacing:-3px}
+  .tick.read{color:#53bdeb}
+  .badge{float:right;min-width:20px;padding:1px 6px;border-radius:10px;background:#00a884;color:#06130f;font-size:12px;font-weight:700;text-align:center}
   #send{display:flex;gap:8px;padding:8px}
   #send .primary{width:48px;height:48px;flex:none;border-radius:50%;padding:0}
   #msg{text-align:center;padding:6px;color:#ffd279;font-size:14px}
@@ -113,11 +116,16 @@ try {
   const add = m => {
     const mine = m.sender_id === me;
     const other = mine ? m.receiver_id : m.sender_id;
-    if (!peer || other !== peer.id || $('list').querySelector('[data-id="' + m.id + '"]')) return;
+    if (!peer || other !== peer.id) return;
+    const old = $('list').querySelector('[data-id="' + m.id + '"]');
+    if (old) return tick(old, m);
     const box = el('div', mine ? 'm me' : 'm');
     box.dataset.id = m.id;
     box.dataset.day = day(m.created_at);
-    box.append(m.body, el('small', '', clock(m.created_at)));
+    const meta = el('small', '', clock(m.created_at));
+    if (mine) meta.append(el('i', 'tick', '✓'));
+    box.append(m.body, meta);
+    tick(box, m);
     const next = [...$('list').querySelectorAll('.m')].find(x => Number(x.dataset.id) > m.id);
     $('list').insertBefore(box, next || null);
     $('list').querySelectorAll('.day').forEach(x => x.remove());
@@ -126,6 +134,20 @@ try {
       if (x.dataset.day !== last) x.before(el('div', 'day', last = x.dataset.day));
     }
     $('list').scrollTop = $('list').scrollHeight;
+    if (!mine && !m.read_at) markRead();
+  };
+
+  const tick = (box, m) => {
+    const t = box.querySelector('.tick');
+    if (!t || !m.read_at) return;
+    t.textContent = '✓✓';
+    t.classList.add('read');
+  };
+
+  const markRead = async () => {
+    if (!peer || document.visibilityState !== 'visible') return;
+    const { error } = await db.rpc('mark_read', { peer: peer.id });
+    if (error) show(error.message);
   };
 
   const load = async () => {
@@ -182,6 +204,8 @@ try {
       top.append(el('strong', '', p.name));
       if (m) top.append(el('small', '', day(m.created_at) === day(Date.now()) ? clock(m.created_at) : day(m.created_at)));
       info.append(top, el('span', 'last', m ? (m.sender_id === me ? 'ඔයා: ' : '') + m.body : 'Chat එකක් පටන් ගන්න'));
+      const unread = recent.data.filter(x => x.sender_id === p.id && x.receiver_id === me && !x.read_at).length;
+      if (unread) info.querySelector('.last').prepend(el('span', 'badge', String(unread)));
       row.append(el('span', 'av', initial(p.name)), info);
       row.onclick = () => open(p);
       return row;
@@ -204,6 +228,7 @@ try {
   const start = () => {
     channel = db.channel('dms')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dms' }, p => { add(p.new); if (!peer && !$('people').hidden) contacts(); })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'dms' }, p => { add(p.new); if (!peer && !$('people').hidden) contacts(); })
       .subscribe(status => { if (status === 'SUBSCRIBED') load(); });
     contacts();
   };
@@ -262,6 +287,10 @@ try {
     contacts();
   };
   $('search').oninput = filter;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !me) return;
+    if (peer) { load(); markRead(); } else if (!$('people').hidden) contacts();
+  });
   $('edit').onclick = () => { $('name').value = myName; screen('profile'); };
   $('refresh').onclick = contacts;
   $('logout').onclick = () => db.auth.signOut();
