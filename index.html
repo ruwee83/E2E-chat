@@ -6,13 +6,15 @@
 <title>MyChat</title>
 <style>
   *{box-sizing:border-box}
-  body{margin:0;padding:24px;font-family:sans-serif;background:#0d1117;color:#e6edf3}
-  main{max-width:360px;margin:auto}
+  [hidden]{display:none!important}
+  body{margin:0;padding:16px;font-family:sans-serif;background:#0d1117;color:#e6edf3}
+  main{max-width:420px;margin:auto}
   input,button{width:100%;padding:14px;margin-top:12px;border-radius:8px;font-size:16px}
   input{background:#161b22;border:1px solid #30363d;color:#e6edf3}
   button{border:0;background:#238636;color:#fff}
   button.alt{background:#21262d}
-  #list{height:55vh;overflow-y:auto;border:1px solid #30363d;border-radius:8px;padding:8px}
+  #contacts button{text-align:left;background:#161b22}
+  #list{height:55vh;overflow-y:auto;border:1px solid #30363d;border-radius:8px;padding:8px;margin-top:12px}
   .m{width:fit-content;max-width:85%;margin:6px 0;padding:8px 12px;border-radius:10px;background:#21262d;white-space:pre-wrap;overflow-wrap:anywhere}
   .m.me{margin-left:auto;background:#005c4b}
   .m small{display:block;opacity:.6;font-size:11px}
@@ -29,15 +31,29 @@
     <button type="submit">Login</button>
     <button type="button" class="alt" id="signup">අලුත් account එකක් හදන්න</button>
   </form>
-  <div id="home" hidden>
+
+  <form id="profile" hidden>
+    <input id="name" placeholder="ඔයාගේ නම" minlength="2" maxlength="30" required>
+    <button type="submit">Save</button>
+  </form>
+
+  <div id="people" hidden>
     <p id="who"></p>
+    <div id="contacts"></div>
+    <button class="alt" id="refresh">List එක refresh කරන්න</button>
+  </div>
+
+  <div id="chat" hidden>
+    <button class="alt" id="back">← ආපසු</button>
+    <h3 id="peer"></h3>
     <div id="list"></div>
     <form id="send">
       <input id="text" placeholder="Message" maxlength="2000" autocomplete="off" required>
       <button type="submit">Send</button>
     </form>
-    <button class="alt" id="logout">Logout</button>
   </div>
+
+  <button class="alt" id="logout" hidden>Logout</button>
   <p id="msg"></p>
 </main>
 
@@ -46,68 +62,88 @@
 <script>
 const $ = id => document.getElementById(id);
 const show = text => $('msg').textContent = text;
+const screen = name => {
+  for (const id of ['form', 'profile', 'people', 'chat']) $(id).hidden = id !== name;
+  $('logout').hidden = name === 'form';
+};
 
 try {
   const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const creds = () => ({ email: $('email').value.trim(), password: $('password').value });
-
-  let me = null, channel = null;
-  const seen = new Set();
+  let me = null, peer = null, channel = null;
 
   const add = m => {
-    if (seen.has(m.id)) return;
-    seen.add(m.id);
+    const mine = m.sender_id === me;
+    const other = mine ? m.receiver_id : m.sender_id;
+    if (!peer || other !== peer.id || $('list').querySelector('[data-id="' + m.id + '"]')) return;
     const box = document.createElement('div');
-    box.className = m.user_id === me ? 'm me' : 'm';
+    box.className = mine ? 'm me' : 'm';
     box.dataset.id = m.id;
-    const info = document.createElement('small');
-    info.textContent = m.email + ' · ' + new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    box.append(info, m.body);
+    const time = document.createElement('small');
+    time.textContent = new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    box.append(m.body, time);
     const next = [...$('list').children].find(el => Number(el.dataset.id) > m.id);
     $('list').insertBefore(box, next || null);
     $('list').scrollTop = $('list').scrollHeight;
   };
 
   const load = async () => {
-    const { data, error } = await db.from('messages').select('*').order('id', { ascending: false }).limit(100);
+    if (!peer) return;
+    const id = peer.id;
+    const { data, error } = await db.from('dms').select('*')
+      .or(`and(sender_id.eq.${me},receiver_id.eq.${id}),and(sender_id.eq.${id},receiver_id.eq.${me})`)
+      .order('id', { ascending: false }).limit(100);
     if (error) return show(error.message);
     data.reverse().forEach(add);
   };
 
-  const start = () => {
-    channel = db.channel('room')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => add(p.new))
-      .subscribe(status => { if (status === 'SUBSCRIBED') load(); });
+  const open = person => {
+    peer = person;
+    $('peer').textContent = person.name;
+    $('list').replaceChildren();
+    $('text').value = '';
+    show('');
+    screen('chat');
     load();
+  };
+
+  const contacts = async () => {
+    const { data, error } = await db.from('profiles').select('id,name').order('name');
+    if (error) return show(error.message);
+    const mine = data.find(p => p.id === me);
+    if (!mine) return screen('profile');
+    $('who').textContent = 'ඔයා: ' + mine.name;
+    $('contacts').replaceChildren(...data.filter(p => p.id !== me).map(p => {
+      const b = document.createElement('button');
+      b.textContent = p.name;
+      b.onclick = () => open(p);
+      return b;
+    }));
+    screen('people');
+    show(data.length < 2 ? 'තාම වෙන කවුරුත් නැහැ' : '');
   };
 
   const stop = () => {
     if (channel) db.removeChannel(channel);
     channel = null;
-    seen.clear();
+    peer = null;
     $('list').replaceChildren();
+    $('contacts').replaceChildren();
   };
 
-  $('send').onsubmit = async e => {
-    e.preventDefault();
-    const body = $('text').value.trim();
-    if (!body) return;
-    $('text').value = '';
-    const { data, error } = await db.from('messages').insert({ body }).select().single();
-    if (error) { $('text').value = body; return show(error.message); }
-    show('');
-    add(data);
+  const start = () => {
+    channel = db.channel('dms')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dms' }, p => add(p.new))
+      .subscribe(status => { if (status === 'SUBSCRIBED') load(); });
+    contacts();
   };
 
   db.auth.onAuthStateChange((event, session) => {
     const id = session ? session.user.id : null;
-    if (id !== me) {
-      me = id;
-      setTimeout(() => { stop(); if (me) start(); }, 0);
-    }
-    $('form').hidden = !!session;
-    $('home').hidden = !session;
-    $('who').textContent = session ? 'ලොග් වෙලා: ' + session.user.email : '';
+    if (id === me) return;
+    me = id;
+    show('');
+    setTimeout(() => { stop(); if (me) start(); else screen('form'); }, 0);
   });
 
   $('form').onsubmit = async e => {
@@ -122,15 +158,35 @@ try {
     show('...');
     const { data, error } = await db.auth.signUp({
       ...creds(),
-      options: { emailRedirectTo: location.href.split('#')[0] }
+      options: { emailRedirectTo: location.href.split(/[?#]/)[0] }
     });
     show(error ? error.message : data.session ? '' : 'Email එක බලලා confirm link එක ඔබන්න');
   };
 
+  $('profile').onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await db.from('profiles').insert({ name: $('name').value.trim() });
+    if (error) return show(error.message);
+    contacts();
+  };
+
+  $('send').onsubmit = async e => {
+    e.preventDefault();
+    const body = $('text').value.trim();
+    if (!body || !peer) return;
+    $('text').value = '';
+    const { data, error } = await db.from('dms').insert({ receiver_id: peer.id, body }).select().single();
+    if (error) { $('text').value = body; return show(error.message); }
+    show('');
+    add(data);
+  };
+
+  $('back').onclick = () => { peer = null; contacts(); };
+  $('refresh').onclick = contacts;
   $('logout').onclick = () => db.auth.signOut();
 } catch (err) {
   show('Error: ' + err.message);
 }
 </script>
 </body>
-</html>
+ </html>
