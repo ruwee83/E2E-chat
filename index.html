@@ -12,6 +12,12 @@
   input{background:#161b22;border:1px solid #30363d;color:#e6edf3}
   button{border:0;background:#238636;color:#fff}
   button.alt{background:#21262d}
+  #list{height:55vh;overflow-y:auto;border:1px solid #30363d;border-radius:8px;padding:8px}
+  .m{width:fit-content;max-width:85%;margin:6px 0;padding:8px 12px;border-radius:10px;background:#21262d;white-space:pre-wrap;overflow-wrap:anywhere}
+  .m.me{margin-left:auto;background:#005c4b}
+  .m small{display:block;opacity:.6;font-size:11px}
+  #send{display:flex;gap:8px}
+  #send button{width:auto}
 </style>
 </head>
 <body>
@@ -25,17 +31,19 @@
   </form>
   <div id="home" hidden>
     <p id="who"></p>
+    <div id="list"></div>
+    <form id="send">
+      <input id="text" placeholder="Message" maxlength="2000" autocomplete="off" required>
+      <button type="submit">Send</button>
+    </form>
     <button class="alt" id="logout">Logout</button>
   </div>
   <p id="msg"></p>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
 <script>
-// ඔයාගේ values දෙක මෙතනට දාන්න (secret key එක දාන්න එපා)
-const SUPABASE_URL = 'https://bphxgrxryrchnaxlsunx.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_tTLao1x5Tf2UTczoOBUmvQ_txTSHD5Y';
-
 const $ = id => document.getElementById(id);
 const show = text => $('msg').textContent = text;
 
@@ -43,7 +51,60 @@ try {
   const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const creds = () => ({ email: $('email').value.trim(), password: $('password').value });
 
+  let me = null, channel = null;
+  const seen = new Set();
+
+  const add = m => {
+    if (seen.has(m.id)) return;
+    seen.add(m.id);
+    const box = document.createElement('div');
+    box.className = m.user_id === me ? 'm me' : 'm';
+    box.dataset.id = m.id;
+    const info = document.createElement('small');
+    info.textContent = m.email + ' · ' + new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    box.append(info, m.body);
+    const next = [...$('list').children].find(el => Number(el.dataset.id) > m.id);
+    $('list').insertBefore(box, next || null);
+    $('list').scrollTop = $('list').scrollHeight;
+  };
+
+  const load = async () => {
+    const { data, error } = await db.from('messages').select('*').order('id', { ascending: false }).limit(100);
+    if (error) return show(error.message);
+    data.reverse().forEach(add);
+  };
+
+  const start = () => {
+    channel = db.channel('room')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => add(p.new))
+      .subscribe(status => { if (status === 'SUBSCRIBED') load(); });
+    load();
+  };
+
+  const stop = () => {
+    if (channel) db.removeChannel(channel);
+    channel = null;
+    seen.clear();
+    $('list').replaceChildren();
+  };
+
+  $('send').onsubmit = async e => {
+    e.preventDefault();
+    const body = $('text').value.trim();
+    if (!body) return;
+    $('text').value = '';
+    const { data, error } = await db.from('messages').insert({ body }).select().single();
+    if (error) { $('text').value = body; return show(error.message); }
+    show('');
+    add(data);
+  };
+
   db.auth.onAuthStateChange((event, session) => {
+    const id = session ? session.user.id : null;
+    if (id !== me) {
+      me = id;
+      setTimeout(() => { stop(); if (me) start(); }, 0);
+    }
     $('form').hidden = !!session;
     $('home').hidden = !session;
     $('who').textContent = session ? 'ලොග් වෙලා: ' + session.user.email : '';
