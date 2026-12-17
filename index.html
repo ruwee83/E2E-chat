@@ -8,56 +8,83 @@
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0d1117">
 <style>
-  *{box-sizing:border-box}
+  *{box-sizing:border-box;margin:0;padding:0}
   [hidden]{display:none!important}
-  body{margin:0;padding:16px;font-family:sans-serif;background:#0d1117;color:#e6edf3}
-  main{max-width:420px;margin:auto}
-  input,button{width:100%;padding:14px;margin-top:12px;border-radius:8px;font-size:16px}
-  input{background:#161b22;border:1px solid #30363d;color:#e6edf3}
-  button{border:0;background:#238636;color:#fff}
-  button.alt{background:#21262d}
-  #contacts button{text-align:left;background:#161b22}
-  #list{height:55vh;overflow-y:auto;border:1px solid #30363d;border-radius:8px;padding:8px;margin-top:12px}
-  .m{width:fit-content;max-width:85%;margin:6px 0;padding:8px 12px;border-radius:10px;background:#21262d;white-space:pre-wrap;overflow-wrap:anywhere}
-  .m.me{margin-left:auto;background:#005c4b}
-  .m small{display:block;opacity:.6;font-size:11px}
-  #send{display:flex;gap:8px}
-  #send button{width:auto}
+  body{font-family:system-ui,sans-serif;background:#0b141a;color:#e9edef}
+  main{max-width:520px;margin:auto;height:100vh;height:100dvh;display:flex;flex-direction:column}
+  input,button{font:inherit;font-size:16px;color:inherit;border:0}
+  input{width:100%;padding:13px 16px;border-radius:24px;background:#202c33;outline:none}
+  button{background:none;cursor:pointer}
+  .primary{background:#00a884;color:#06130f;font-weight:600;padding:13px;border-radius:24px}
+  .card{display:flex;flex-direction:column;gap:12px;padding:48px 24px}
+  .card h1{text-align:center;color:#00a884;margin-bottom:16px}
+  #people,#chat{display:flex;flex-direction:column;flex:1;min-height:0}
+  header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#202c33}
+  header h1{font-size:22px;flex:1}
+  header h2{font-size:17px;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  header button{padding:6px 8px;color:#aebac1}
+  .search{padding:8px 12px}
+  .search input{padding:10px 16px}
+  #contacts{flex:1;overflow-y:auto}
+  .row{display:flex;gap:14px;align-items:center;width:100%;padding:12px 14px;text-align:left}
+  .row:active{background:#202c33}
+  .av{width:46px;height:46px;flex:none;border-radius:50%;background:#00695c;display:grid;place-items:center;font-weight:600;font-size:19px}
+  header .av{width:38px;height:38px;font-size:16px}
+  .info{flex:1;min-width:0;border-bottom:1px solid #202c33;padding-bottom:10px}
+  .top{display:flex;justify-content:space-between;gap:8px}
+  .top small,.last{color:#8696a0;font-size:13px}
+  .last{display:block;margin-top:3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  #list{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+  .day{align-self:center;background:#182229;color:#8696a0;font-size:12px;padding:5px 12px;border-radius:8px;margin:8px 0}
+  .m{align-self:flex-start;max-width:82%;padding:7px 10px;border-radius:10px;background:#202c33;white-space:pre-wrap;overflow-wrap:anywhere}
+  .m.me{align-self:flex-end;background:#005c4b}
+  .m small{float:right;margin:6px 0 0 10px;font-size:11px;color:#ffffff80}
+  #send{display:flex;gap:8px;padding:8px}
+  #send .primary{width:48px;height:48px;flex:none;border-radius:50%;padding:0}
+  #msg{text-align:center;padding:6px;color:#ffd279;font-size:14px}
+  #msg:empty{display:none}
 </style>
 </head>
 <body>
 <main>
-  <h1>MyChat</h1>
-  <form id="form">
+  <p id="msg"></p>
+  <form id="form" class="card">
+    <h1>MyChat</h1>
     <input id="email" type="email" placeholder="Email" required>
     <input id="password" type="password" placeholder="Password (අකුරු 8+)" minlength="8" required>
-    <button type="submit">Login</button>
-    <button type="button" class="alt" id="signup">අලුත් account එකක් හදන්න</button>
+    <button type="submit" class="primary">Login</button>
+    <button type="button" id="signup">අලුත් account එකක් හදන්න</button>
   </form>
 
-  <form id="profile" hidden>
-    <input id="name" placeholder="ඔයාගේ නම" minlength="2" maxlength="30" required>
-    <button type="submit">Save</button>
+  <form id="profile" class="card" hidden>
+    <h1>ඔයාගේ නම</h1>
+    <input id="name" placeholder="නම" minlength="2" maxlength="30" required>
+    <button type="submit" class="primary">Save</button>
   </form>
 
   <div id="people" hidden>
-    <p id="who"></p>
+    <header>
+      <h1>MyChat</h1>
+      <button id="edit">✎ නම</button>
+      <button id="refresh" aria-label="Refresh">⟳</button>
+      <button id="logout">Logout</button>
+    </header>
+    <div class="search"><input id="search" type="search" placeholder="සොයන්න"></div>
     <div id="contacts"></div>
-    <button class="alt" id="refresh">List එක refresh කරන්න</button>
   </div>
 
   <div id="chat" hidden>
-    <button class="alt" id="back">← ආපසු</button>
-    <h3 id="peer"></h3>
+    <header>
+      <button id="back" aria-label="Back">←</button>
+      <span class="av" id="peerav"></span>
+      <h2 id="peer"></h2>
+    </header>
     <div id="list"></div>
     <form id="send">
       <input id="text" placeholder="Message" maxlength="2000" autocomplete="off" required>
-      <button type="submit">Send</button>
+      <button type="submit" class="primary" aria-label="Send">➤</button>
     </form>
   </div>
-
-  <button class="alt" id="logout" hidden>Logout</button>
-  <p id="msg"></p>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -67,26 +94,37 @@ const $ = id => document.getElementById(id);
 const show = text => $('msg').textContent = text;
 const screen = name => {
   for (const id of ['form', 'profile', 'people', 'chat']) $(id).hidden = id !== name;
-  $('logout').hidden = name === 'form';
 };
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+const initial = name => Array.from(name.trim())[0].toUpperCase();
+const clock = d => new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const day = d => new Date(d).toLocaleDateString('en-GB');
 
 try {
   const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const creds = () => ({ email: $('email').value.trim(), password: $('password').value });
-  let me = null, peer = null, channel = null;
+  let me = null, peer = null, channel = null, myName = '', version = 0;
 
   const add = m => {
     const mine = m.sender_id === me;
     const other = mine ? m.receiver_id : m.sender_id;
     if (!peer || other !== peer.id || $('list').querySelector('[data-id="' + m.id + '"]')) return;
-    const box = document.createElement('div');
-    box.className = mine ? 'm me' : 'm';
+    const box = el('div', mine ? 'm me' : 'm');
     box.dataset.id = m.id;
-    const time = document.createElement('small');
-    time.textContent = new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    box.append(m.body, time);
-    const next = [...$('list').children].find(el => Number(el.dataset.id) > m.id);
+    box.dataset.day = day(m.created_at);
+    box.append(m.body, el('small', '', clock(m.created_at)));
+    const next = [...$('list').querySelectorAll('.m')].find(x => Number(x.dataset.id) > m.id);
     $('list').insertBefore(box, next || null);
+    $('list').querySelectorAll('.day').forEach(x => x.remove());
+    let last = '';
+    for (const x of [...$('list').children]) {
+      if (x.dataset.day !== last) x.before(el('div', 'day', last = x.dataset.day));
+    }
     $('list').scrollTop = $('list').scrollHeight;
   };
 
@@ -103,40 +141,69 @@ try {
   const open = person => {
     peer = person;
     $('peer').textContent = person.name;
+    $('peerav').textContent = initial(person.name);
     $('list').replaceChildren();
     $('text').value = '';
     show('');
     screen('chat');
+    history.pushState({ chat: true }, '');
     load();
   };
 
+  const filter = () => {
+    const q = $('search').value.trim().toLowerCase();
+    for (const row of $('contacts').children) row.hidden = !row.dataset.name.includes(q);
+  };
+
   const contacts = async () => {
-    const { data, error } = await db.from('profiles').select('id,name').order('name');
+    const run = ++version, user = me;
+    const [people, recent] = await Promise.all([
+      db.from('profiles').select('id,name').order('name'),
+      db.from('dms').select('*').order('id', { ascending: false }).limit(500)
+    ]);
+    if (run !== version || user !== me) return;
+    const error = people.error || recent.error;
     if (error) return show(error.message);
-    const mine = data.find(p => p.id === me);
+    const mine = people.data.find(p => p.id === me);
     if (!mine) return screen('profile');
-    $('who').textContent = 'ඔයා: ' + mine.name;
-    $('contacts').replaceChildren(...data.filter(p => p.id !== me).map(p => {
-      const b = document.createElement('button');
-      b.textContent = p.name;
-      b.onclick = () => open(p);
-      return b;
+    myName = mine.name;
+    const latest = new Map();
+    for (const m of recent.data) {
+      const other = m.sender_id === me ? m.receiver_id : m.sender_id;
+      if (!latest.has(other)) latest.set(other, m);
+    }
+    const others = people.data.filter(p => p.id !== me)
+      .sort((a, b) => (latest.get(b.id)?.id || 0) - (latest.get(a.id)?.id || 0));
+    $('contacts').replaceChildren(...others.map(p => {
+      const m = latest.get(p.id);
+      const row = el('button', 'row');
+      row.dataset.name = p.name.toLowerCase();
+      const info = el('div', 'info'), top = el('div', 'top');
+      top.append(el('strong', '', p.name));
+      if (m) top.append(el('small', '', day(m.created_at) === day(Date.now()) ? clock(m.created_at) : day(m.created_at)));
+      info.append(top, el('span', 'last', m ? (m.sender_id === me ? 'ඔයා: ' : '') + m.body : 'Chat එකක් පටන් ගන්න'));
+      row.append(el('span', 'av', initial(p.name)), info);
+      row.onclick = () => open(p);
+      return row;
     }));
-    screen('people');
-    show(data.length < 2 ? 'තාම වෙන කවුරුත් නැහැ' : '');
+    filter();
+    if (!peer) screen('people');
+    show(others.length ? '' : 'තාම වෙන කවුරුත් නැහැ');
   };
 
   const stop = () => {
     if (channel) db.removeChannel(channel);
     channel = null;
     peer = null;
+    myName = '';
+    $('search').value = '';
     $('list').replaceChildren();
     $('contacts').replaceChildren();
   };
 
   const start = () => {
     channel = db.channel('dms')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dms' }, p => add(p.new))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dms' }, p => { add(p.new); if (!peer && !$('people').hidden) contacts(); })
       .subscribe(status => { if (status === 'SUBSCRIBED') load(); });
     contacts();
   };
@@ -168,7 +235,10 @@ try {
 
   $('profile').onsubmit = async e => {
     e.preventDefault();
-    const { error } = await db.from('profiles').insert({ name: $('name').value.trim() });
+    const name = $('name').value.trim();
+    const { error } = myName
+      ? await db.from('profiles').update({ name }).eq('id', me)
+      : await db.from('profiles').insert({ name });
     if (error) return show(error.message);
     contacts();
   };
@@ -184,7 +254,15 @@ try {
     add(data);
   };
 
-  $('back').onclick = () => { peer = null; contacts(); };
+  $('back').onclick = () => history.back();
+  window.onpopstate = () => {
+    if (!me || !peer) return;
+    peer = null;
+    screen('people');
+    contacts();
+  };
+  $('search').oninput = filter;
+  $('edit').onclick = () => { $('name').value = myName; screen('profile'); };
   $('refresh').onclick = contacts;
   $('logout').onclick = () => db.auth.signOut();
 } catch (err) {
