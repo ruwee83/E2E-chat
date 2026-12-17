@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyChat</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;font-family:sans-serif;background:#0d1117;color:#e6edf3}
+  main{max-width:360px;margin:auto}
+  input,button{width:100%;padding:14px;margin-top:12px;border-radius:8px;font-size:16px}
+  input{background:#161b22;border:1px solid #30363d;color:#e6edf3}
+  button{border:0;background:#238636;color:#fff}
+  button.alt{background:#21262d}
+</style>
+</head>
+<body>
+<main>
+  <h1>MyChat</h1>
+  <form id="form">
+    <input id="email" type="email" placeholder="Email" required>
+    <input id="password" type="password" placeholder="Password (අකුරු 8+)" minlength="8" required>
+    <button type="submit">Login</button>
+    <button type="button" class="alt" id="signup">අලුත් account එකක් හදන්න</button>
+  </form>
+  <div id="home" hidden>
+    <p id="who"></p>
+    <button class="alt" id="logout">Logout</button>
+  </div>
+  <p id="msg"></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ඔයාගේ values දෙක මෙතනට දාන්න (secret key එක දාන්න එපා)
+const SUPABASE_URL = 'PASTE_PROJECT_URL';
+const SUPABASE_KEY = 'PASTE_PUBLISHABLE_KEY';
+
+const $ = id => document.getElementById(id);
+const show = text => $('msg').textContent = text;
+
+try {
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const creds = () => ({ email: $('email').value.trim(), password: $('password').value });
+
+  db.auth.onAuthStateChange((event, session) => {
+    $('form').hidden = !!session;
+    $('home').hidden = !session;
+    $('who').textContent = session ? 'ලොග් වෙලා: ' + session.user.email : '';
+  });
+
+  $('form').onsubmit = async e => {
+    e.preventDefault();
+    show('...');
+    const { error } = await db.auth.signInWithPassword(creds());
+    show(error ? error.message : '');
+  };
+
+  $('signup').onclick = async () => {
+    if (!$('form').reportValidity()) return;
+    show('...');
+    const { data, error } = await db.auth.signUp({
+      ...creds(),
+      options: { emailRedirectTo: location.href.split('#')[0] }
+    });
+    show(error ? error.message : data.session ? '' : 'Email එක බලලා confirm link එක ඔබන්න');
+  };
+
+  $('logout').onclick = () => db.auth.signOut();
+} catch (err) {
+  show('Error: ' + err.message);
+}
+</script>
+</body>
+</html>
